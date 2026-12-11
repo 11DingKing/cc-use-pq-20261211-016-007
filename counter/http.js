@@ -30,25 +30,31 @@ async function receive(request) {
   return input;
 }
 
-function lookup(model,url) {
-  const path=url.pathname;
-  const ingredient=path.match(/^\/api\/supply\/([a-z]+)$/u);
-  if(ingredient) return model.stockDetail(ingredient[1]);
-  const forecast=path.match(/^\/api\/forecast\/([a-z]+)$/u);
-  if(forecast) return model.forecast(forecast[1],{
-    label:url.searchParams.get('label'),menu:url.searchParams.get('menu'),
-    count:Number(url.searchParams.get('count')),
+function lookup(model, url) {
+  const path = url.pathname;
+  const ingredient = path.match(/^\/api\/supply\/([a-z]+)$/u);
+  if (ingredient) return model.stockDetail(ingredient[1]);
+  const forecast = path.match(/^\/api\/forecast\/([a-z]+)$/u);
+  if (forecast) return model.forecast(forecast[1], {
+    label: url.searchParams.get('label'), menu: url.searchParams.get('menu'),
+    count: Number(url.searchParams.get('count')),
   });
-  if (path==='/api/groups') return model.list();
-  if (path==='/api/supply') return model.supply();
-  if (path==='/api/records') return model.records();
-  const matches=path.match(/^\/api\/group\/([a-z]+)(?:\/(preview|materials|stages|history|record|lesson)(?:\/([a-z]+))?)?$/u);
-  demand(matches,'missing','没有该查询入口',404);
-  const [,id,view,step]=matches;
-  demand(Boolean(step)===(view==='lesson'),'missing','需指定演示环节',404);
-  if (view==='lesson') return model.explanation(id,step);
+  const menuDetail = path.match(/^\/api\/menu\/([a-z]+)$/u);
+  if (menuDetail) return model.menuSnapshot(menuDetail[1], url.searchParams.get('version'));
+  if (path === '/api/menus') return {menus: model.list().menus};
+  if (path === '/api/records/compare') {
+    return model.compare(url.searchParams.get('left'), url.searchParams.get('right'));
+  }
+  if (path === '/api/groups') return model.list();
+  if (path === '/api/supply') return model.supply();
+  if (path === '/api/records') return model.records();
+  const matches = path.match(/^\/api\/group\/([a-z]+)(?:\/(preview|materials|stages|history|record|lesson|upgrade)(?:\/([a-z]+))?)?$/u);
+  demand(matches, 'missing', '没有该查询入口', 404);
+  const [, id, view, step] = matches;
+  demand(Boolean(step) === (view === 'lesson'), 'missing', '需指定演示环节', 404);
+  if (view === 'lesson') return model.explanation(id, step);
   if (view) return model[view](id);
-  const {record,history,...work}=model.group(id);
+  const {record, history, ...work} = model.group(id);
   return work;
 }
 
@@ -57,13 +63,19 @@ export function serve(model,assets) {
     response.setHeader('x-content-type-options','nosniff');
     response.setHeader('content-security-policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     try {
-      const url=new URL(request.url,'http://localhost');
-      const path=url.pathname;
-      if (request.method==='POST') {
-        const match=path.match(/^\/api\/group\/([a-z]+)\/(plan|cancel|reserve|issue|step|finish)$/u);
-        demand(match,'missing','没有该办理入口',404);
-        const result=model.submit(match[1],match[2],request.headers['x-operation'],await receive(request));
-        return json(response,result.reused?200:201,result);
+      const url = new URL(request.url, 'http://localhost');
+      const path = url.pathname;
+      if (request.method === 'POST') {
+        const publish = path.match(/^\/api\/menu\/([a-z]+)\/publish$/u);
+        if (publish) {
+          const result = model.publishMenu(publish[1], await receive(request),
+            request.headers['x-operation']);
+          return json(response, result.reused ? 200 : 201, result);
+        }
+        const match = path.match(/^\/api\/group\/([a-z]+)\/(plan|cancel|reserve|issue|step|finish|upgrade)$/u);
+        demand(match, 'missing', '没有该办理入口', 404);
+        const result = model.submit(match[1], match[2], request.headers['x-operation'], await receive(request));
+        return json(response, result.reused ? 200 : 201, result);
       }
       demand(request.method==='GET','bad_method','此入口只支持读取',405);
       const slip=path.match(/^\/api\/group\/([a-z]+)\/record\.txt$/u);

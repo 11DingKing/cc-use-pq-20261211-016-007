@@ -65,6 +65,9 @@ async function external(kind) {
     if(kind==='pantry') {
       const {pantry}=await import('./pantry.js');
       if (!signal.aborted) await pantry(host,signal);
+    } else if(kind==='menus') {
+      const {revisions}=await import('./revisions.js');
+      if (!signal.aborted) await revisions(host,signal,list.menus);
     } else {
       const {records}=await import('./records.js');
       if (!signal.aborted) await records(host,signal);
@@ -110,4 +113,5 @@ async function settle() {
 
 document.getElementById('pantry').addEventListener('click',()=>external('pantry'));
 document.getElementById('records').addEventListener('click',()=>external('records'));
+document.getElementById('menus').addEventListener('click',()=>external('menus'));
 overview().catch(error=>inform(error.message,true));

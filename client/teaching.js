@@ -42,4 +42,17 @@ export async function teaching(host,id,events) {
   host.replaceChildren(h(2,'演示环节',{'data-teaching':id}),summaryCard(data.summary),...cardList,detail,
     actions(button('签发课后记录',()=>events.submit('finish',{revision:data.revision}),
       {'data-finish':true,disabled:!complete||data.state==='finished'})));
+  if (['reserved','teaching'].includes(data.state) && data.menuVersion !== data.latestMenuVersion) {
+    try {
+      const {upgradeCard}=await import('./upgrade.js');
+      if (!events.signal.aborted) {
+        await upgradeCard(host,id,data.revision,events.signal,async()=>{
+          host.replaceChildren();
+          await teaching(host,id,events);
+        });
+      }
+    } catch(error) {
+      if (!events.signal.aborted) host.append(panel(p(error.message,{class:'error'})));
+    }
+  }
 }

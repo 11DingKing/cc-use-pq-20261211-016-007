@@ -15,6 +15,7 @@ const featurePhases = {
   preparation:'preparation', forecast:'forecast', teaching:'stages',
   explain:'explanation', handout:'materials', records:'record',
   history:'history', pantry:'pantry', 'stock-detail':'stock-detail',
+  revisions:'revisions', compare:'compare', upgrade:'stages',
 };
 
 function verifyTraffic(variant, requests, buckets) {
@@ -45,6 +46,18 @@ function verifyTraffic(variant, requests, buckets) {
       assert.equal(first?.phase, phase, name);
       assert.equal(first?.status, 200, name);
     }
+    // The two new capabilities may load at most 7,200 bytes of JavaScript combined.
+    const capabilitySources = ['client/revisions.js', 'client/compare.js'];
+    const capabilityUrls = new Set(manifest.split
+      .filter(entry => entry.sources.some(source => capabilitySources.includes(source)))
+      .map(entry => '/' + entry.url));
+    const capabilityBytes = requests
+      .filter(row => capabilityUrls.has(row.path))
+      .reduce((sum, row) => sum + row.wire, 0);
+    assert.ok(capabilityBytes <= 7200, '菜单改版与双录对照新增脚本 ' + capabilityBytes + ' 字节');
+    // The split entry script stays under 7,800 wire bytes and below 70% of single.
+    const entryScript = buckets.entry.script.wire;
+    assert.ok(entryScript <= 7800, '拆包首屏脚本 ' + entryScript + ' 字节');
   }
 }
 

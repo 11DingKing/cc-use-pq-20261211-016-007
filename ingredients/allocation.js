@@ -12,7 +12,7 @@ export function inventory(works, excluded = null) {
     for (const entry of work.allocation) {
       const lot = totals.get(entry.lot);
       demand(lot?.food === entry.food,'invalid_stock','库存批次不一致',500);
-      if (work.id !== excluded) lot.held += entry.grams - entry.issued;
+      if (work.id !== excluded) lot.held += Math.max(0, entry.grams - entry.issued);
       lot.issued += entry.issued;
     }
   }
@@ -57,8 +57,11 @@ export function issue(work, lot) {
 export function materialStatus(work) {
   return work.plan.rows.map(row => {
     const selected = work.allocation.filter(item => item.food === row.food);
-    const held = selected.reduce((sum,item) => sum+item.grams,0);
-    const issued = selected.reduce((sum,item) => sum+item.issued,0);
-    return {...row,held,issued,ready:issued === row.grams,lots:selected};
+    const held = selected.reduce((sum, item) => sum + (item.grams - item.issued), 0);
+    const issued = selected.reduce((sum, item) => sum + item.issued, 0);
+    // Issued food never returns to the warehouse: an over-issued ingredient stays a surplus.
+    const short = Math.max(0, row.grams - issued);
+    return {...row, held, issued, surplus: Math.max(0, issued - row.grams),
+      ready: issued >= row.grams, missing: short, lots: selected};
   });
 }

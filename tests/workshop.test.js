@@ -123,7 +123,9 @@ test('finished record retains exact allocation and ordered demonstration evidenc
   assert.equal(record.materials.length,4);
   assert.equal(record.ingredients,4);
   assert.equal(record.count,4);
-  assert.deepEqual(record.materials[0].lots,[{lot:'F-A',issued:280},{lot:'F-B',issued:40}]);
+  assert.deepEqual(record.materials[0].lots, [
+    {lot: 'F-A', grams: 280, issued: 280}, {lot: 'F-B', grams: 40, issued: 40},
+  ]);
   assert.deepEqual(record.completed.map(row=>row.id),['mix','fold','tell']);
   assert.ok(record.completed.every(row=>row.at&&row.explanation));
   assert.equal(record.steps,3);

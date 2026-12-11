@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {inventory,allocate,materialStatus} from '../ingredients/allocation.js';
 import {stock,foods} from '../ingredients/pantry.js';
-import {groupPlan,recipe} from '../workshop/menu.js';
+import {groupPlan, recipe} from '../workshop/catalog.js';
 import {fixture,operator,reject,conservation} from './helpers.js';
 
 test('catalogue and quantity model agree for every demonstration menu',()=>{

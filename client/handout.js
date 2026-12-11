@@ -9,8 +9,12 @@ function batch(row,part,settings) {
 }
 
 function totals(row) {
-  const filled=el('progress',{class:'progress',max:row.grams,value:row.issued,'aria-label':row.name+'领取进度'});
-  return [h(3,row.name),p('已领 '+grams(row.issued)+' / 需 '+grams(row.grams)),filled];
+  const filled=el('progress',{class:'progress',max:Math.max(row.grams,row.issued),
+    value:row.issued,'aria-label':row.name+'领取进度'});
+  const note=row.surplus
+    ?p('已领 '+grams(row.issued)+' / 标准 '+grams(row.grams)+' · 多发 '+grams(row.surplus)+'（不退回）',{class:'error'})
+    :p('已领 '+grams(row.issued)+' / 需 '+grams(row.grams));
+  return [h(3,row.name),note,filled];
 }
 
 export async function handout(host,id,events) {

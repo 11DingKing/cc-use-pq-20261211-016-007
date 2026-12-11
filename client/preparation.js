@@ -28,7 +28,8 @@ export async function preparation(host,id,menus,events) {
   menu.value=plan.menu;
   const count=el('input',{type:'number',name:'count',min:1,max:10,required:true,value:plan.count});
   const label=el('input',{name:'label',maxlength:42,required:true,value:plan.label});
-  const status=p(states[state]+' · 工作版 '+revision,{'data-prep-version':revision});
+  const status=p(states[state]+' · 工作版 '+revision+' · 菜单第 '+plan.menuVersion+' 版',
+    {'data-prep-version':revision,'data-menu-version':plan.menuVersion});
   const suggestions=panel(h(3,'当前备料'),p('人数 '+plan.count),material(plan),shortages(result.shortages));
   const list=panel(h(3,state==='draft'?'本次预计批次':'已经锁定的批次'),amounts(plan,result.allocation));
   const preview=el('div',{'aria-live':'polite'});

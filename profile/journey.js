@@ -121,10 +121,67 @@ export async function walk(page, logger, origin, model) {
   const flour = model.supply().find(row => row.id === 'flour');
   assert.deepEqual([flour.held, flour.issued, flour.free], [0, 320, 660]);
 
+  // Lock the family group on the still-current v1 folds menu before publishing v2,
+  // then open its teaching view so the in-flight upgrade card and its chunk load.
+  logger.boundary('family-lock');
+  model.submit('family', 'plan', 'journey-family-plan-1',
+    {revision: model.group('family').revision, menu: 'folds', count: 4, label: model.group('family').plan.label});
+  model.submit('family', 'reserve', 'journey-family-reserve-1',
+    {revision: model.group('family').revision});
+  assert.equal(model.group('family').plan.menuVersion, 1);
+
   logger.boundary('records-index');
   await click('#records');
+  await page.waitForLoadState('networkidle');
+  const indexCall = logger.rows().filter(row => row.phase === 'records-index' && row.path === '/api/records');
+  assert.ok(indexCall.every(row => row.wire <= 2400), '结课列表接口传输应不超过 2400 字节');
   await click('[data-record-link="morning"]');
   await see('[data-record="morning"]');
+
+  // A second signed record is needed for the dual-entry comparison.
+  logger.boundary('second-record');
+  await finishGroup(model, 'market');
+
+  // Menu revision publishing on the folds menu (morning already signed its v1 record).
+  logger.boundary('revisions');
+  await click('#menus');
+  await see('[data-revisions]');
+  await page.waitForLoadState('networkidle');
+  const foldsMenu = model.list().menus.find(item => item.id === 'folds');
+  await publishFoldsRevision(page);
+  await page.waitForFunction(version =>
+    document.querySelector('[data-menu-editor="folds"]')?.textContent.includes('v' + version),
+    foldsMenu.version + 1);
+  assert.equal(model.menuSnapshot('folds').version, foldsMenu.version + 1);
+  // The already-signed morning record must remain on its original revision.
+  assert.equal(model.record('morning').menuVersion, 1);
+  assert.ok(model.printable('morning').includes('面团折叠示范（第 1 版）'));
+
+  // The family group stayed bound to v1; its teaching view now offers the upgrade.
+  logger.boundary('stages');
+  await page.goto(origin);
+  await see('[data-group="family"]');
+  await click('[data-group="family"]');
+  await see('[data-prep="family"]');
+  await view('teaching', '[data-teaching="family"]', 'stages');
+  await see('[data-upgrade]');
+  const upgradePreview = model.upgrade('family');
+  assert.equal(upgradePreview.fromVersion, 1);
+  assert.equal(upgradePreview.targetVersion, foldsMenu.version + 1);
+  // Confirm the upgrade through the workbench and verify the binding moves forward.
+  model.submit('family', 'upgrade', 'journey-family-upgrade-1',
+    {revision: model.group('family').revision});
+  assert.equal(model.group('family').plan.menuVersion, foldsMenu.version + 1);
+
+  // Dual-entry comparison of the two signed records.
+  logger.boundary('compare');
+  await click('#records');
+  await page.waitForLoadState('networkidle');
+  await see('[data-compare-run]');
+  await click('[data-compare-run]');
+  await see('[data-compare]');
+  await page.getByText('每人配比与实发批次').waitFor();
+
   await page.waitForLoadState('networkidle');
   const end = await logger.metrics();
   return {
@@ -138,6 +195,39 @@ export async function walk(page, logger, origin, model) {
       supply: model.supply(),
       competitor: model.group('family'),
       history: model.history('morning'),
+      comparison: model.compare('morning', 'market'),
+      foldsVersion: model.menuSnapshot('folds').version,
     },
   };
+}
+
+async function finishGroup(model, id) {
+  // Drive the full lock → issue → demonstrate → finish loop directly on the workbench.
+  const run = (action, fields = {}) => {
+    const revision = model.group(id).revision;
+    return model.submit(id, action, 'journey-' + id + '-' + action + '-' + revision,
+      {revision, ...fields});
+  };
+  if (model.group(id).state === 'draft') run('reserve');
+  for (const lot of model.group(id).allocation) {
+    if (!lot.issued) run('issue', {lot: lot.lot});
+  }
+  for (const step of model.group(id).plan.steps) run('step', {step: step.id});
+  run('finish');
+  assert.equal(model.group(id).state, 'finished');
+}
+
+async function publishFoldsRevision(page) {
+  const select = selector => page.locator(selector);
+  // Choose the folds menu if the editor opened on another one.
+  const menu = select('#work select');
+  await menu.selectOption('folds');
+  await page.waitForSelector('[data-menu-editor="folds"]');
+  await select('[data-supply="flour"]').fill('90');
+  await select('[data-supply="water"]').fill('40');
+  await select('[data-minute="mix"]').fill('5');
+  await select('[data-cn="mix"]').fill('顺德与江南水质软硬不同，醒面手感需现场比较。');
+  await select('[data-en="mix"]').fill('Water in Shunde and Jiangnan changes how the dough rests.');
+  await select('[data-publish="folds"]').click();
+  await page.waitForSelector('[data-publish-note]');
 }

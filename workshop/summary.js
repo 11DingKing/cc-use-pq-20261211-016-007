@@ -14,6 +14,8 @@ export function teachingSummary(work) {
   const blocked = steps.filter(step => !step.done && !step.allowed);
   const required = tally(materials, row => row.grams);
   const issued = tally(materials, row => row.issued);
+  // Outstanding amounts sum only positive shortfalls; a surplus on one food never offsets another.
+  const outstanding = tally(materials, row => row.missing);
   return {
     totalSteps: steps.length,
     completedSteps: completed.length,
@@ -21,13 +23,13 @@ export function teachingSummary(work) {
     elapsedMinutes: tally(completed, step => step.minutes),
     required,
     issued,
-    outstanding: required - issued,
+    outstanding,
     available: available.map(step => step.id),
     blocked: blocked.map(step => ({
       id: step.id,
       missing: step.missing.map(food => {
         const row = materials.find(item => item.food === food);
-        return {name:row.name, grams:row.grams - row.issued};
+        return {name: row.name, grams: row.missing};
       }),
       prerequisite: step.waitingFor.map(id => steps.find(item => item.id === id).title),
     })),

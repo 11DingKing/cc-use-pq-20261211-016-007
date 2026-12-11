@@ -3,6 +3,7 @@
   line-height: 1.55; --ink: #77422d; --paper: #fffcf6; --line:#dccbb4;
 }
 * {box-sizing:border-box}
+html, body {overflow-x:hidden; max-width:100%}
 body,h1,h2,h3,p,ol,ul,dl,dd,figure {margin:0}
 [hidden] {display:none !important}
 .wrap {max-width:64rem;margin-inline:auto;padding-inline:1rem}
@@ -33,3 +34,10 @@ img {width:100%;height:auto;border-radius:.35rem;background:#f3e8d2}
 @media(max-width:620px) {.grid {grid-template-columns:1fr}.hero{padding-block:1.2rem}}
 .meter {margin-block:.5rem}
 .checklist {padding-inline-start:1.2rem;margin-block:.4rem;color:#675947;overflow-wrap:anywhere}
+.cmp {width:100%;border-collapse:collapse;table-layout:fixed;font-size:.92rem}
+.cmp th,.cmp td {border:1px solid var(--line);padding:.35rem;text-align:start;vertical-align:top;
+  overflow-wrap:anywhere;word-break:break-word}
+.cmp th {width:32%;background:#f3e8d2}
+.cmp tr.changed td {color:#94351d}
+fieldset {border:1px solid var(--line);border-radius:.4rem;margin-block:.5rem;min-width:0}
+textarea {font:inherit;width:100%;resize:vertical;padding:.4rem;border:1px solid #897765;border-radius:.3rem}
